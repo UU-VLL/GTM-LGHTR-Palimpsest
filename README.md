@@ -33,7 +33,6 @@ The text separation module implements multiple generative models for recovering 
 - **cDDM1**: Conditional Diffusion Model (variant 1)
 - **cDDM2**: Conditional Diffusion Model (variant 2)
 - **Pix2Pix**: Image-to-image translation using conditional GANs
-- **FlowMatching**: Continuous normalizing flows for image generation
 
 ### Supported Datasets
 - **MNIST**: Synthetic palimpsest dataset based on MNIST digits
