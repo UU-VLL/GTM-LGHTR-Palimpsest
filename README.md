@@ -1,2 +1,77 @@
 # GTM-LGHTR-Palimpsest
-Generative Text Modeling and Language-Guided Visual Attention for Deciphering Palimpsests
+
+Code repository for *Generative Text Modeling and Language-Guided Visual Attention for Deciphering Palimpsests*, an approach towards automated palimpsest hand-written text modeling for under-text recovery.
+
+## Overview
+
+This repository implements a comprehensive pipeline for palimpsest text recovery, consisting of two main components:
+
+1. **Text Separation**: Generative models for separating and recovering under-text from palimpsest images
+2. **Text Recognition**: Handwritten text recognition (HTR) for transcribing the recovered under-text
+
+## Project Structure
+
+```
+GTM-LGHTR-Palimpsest/
+├── text_separation/          # Text separation module
+│   ├── train_script/         # Training scripts for different models and datasets
+│   ├── saved_models/          # Pre-trained model checkpoints
+│   ├── eval_text_separation.py
+│   ├── generate_predictions.py
+│   └── sbatch_train.sh
+├── text_recognition_HTR/      # Text recognition module
+│   └── (to be added)
+├── LICENSE
+└── README.md
+```
+
+## Text Separation
+
+The text separation module implements multiple generative models for recovering under-text from palimpsest images:
+
+### Supported Models
+- **cDDM1**: Conditional Diffusion Model (variant 1)
+- **cDDM2**: Conditional Diffusion Model (variant 2)
+- **Pix2Pix**: Image-to-image translation using conditional GANs
+- **FlowMatching**: Continuous normalizing flows for image generation
+
+### Supported Datasets
+- **MNIST**: Synthetic palimpsest dataset based on MNIST digits
+- **Georgian**: Georgian manuscript palimpsest dataset
+- **SaintGall**: Saint Gall palimpsest dataset
+
+### Features
+- Training scripts for all model-dataset combinations
+- Evaluation and prediction generation utilities
+- Joint progress visualization for comparing model outputs
+- Support for both train and test set evaluation
+
+## Text Recognition
+
+The text recognition module provides handwritten text recognition (HTR) capabilities for transcribing the recovered under-text.
+
+*(Details to be added)*
+
+## Installation
+
+*(Installation instructions to be added)*
+
+## Training
+
+*(Training instructions to be added)*
+
+## Reproducing Results
+
+*(Reproducing results instructions to be added)*
+
+## Citation
+
+If you use this code in your research, please cite:
+
+```bibtex
+(to be added)
+```
+
+## License
+
+See [LICENSE](LICENSE) for details.
