@@ -8,6 +8,9 @@ import numpy as np
 from PIL import Image
 import json
 
+import sys
+sys.path.append("./train_scripts/")
+
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset_name", type=str, required=True, choices=["MNIST", "Georgian", "SaintGall"])

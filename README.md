@@ -52,19 +52,28 @@ The text separation module implements multiple generative models for recovering 
 
 The text recognition module provides HTR capabilities for transcribing the recovered under-text.
 
-*(Details to be added)*
+### Supported Models
+- **AHTR**: Attention HTR: a handwritten text recognition method based on attention encoder-decoder networks
+- **G-AHTR**: Language-Guided AttentionHTR
+
+### Features
+- Fine-tuning scripts for CLIP on given dataset
+- Training scripts for all model-dataset combinations
+- Evaluation and visualization utilities
+- Detailed bash scripts for both train, test, and debug
+
 
 ## Installation
 
-*(Installation instructions to be added)*
+Please follow the detailed instructions in each sub-module.
 
 ## Training
 
-*(Training instructions to be added)*
+Training scripts and usages can be found within each subfolder.
 
 ## Reproducing Results
 
-*(Reproducing results instructions to be added)*
+Please follow the detailed instructions in each subfolder.
 
 ## Citation
 

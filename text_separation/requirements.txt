@@ -1,0 +1,5 @@
+PyTorch==2.0.1
+torchvision
+numpy
+scikit-learn
+scikit-image
