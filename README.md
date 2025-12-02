@@ -13,6 +13,8 @@ This repository implements a comprehensive pipeline for palimpsest under-text re
 
 ```
 GTM-LGHTR-Palimpsest/
+├── palimpsest_datasets/      # Palimpsest datasets, to be released
+│   └── ...                   
 ├── text_separation/          # Text separation module
 │   ├── train_script/         # Training scripts for different models and datasets
 │   ├── saved_models/         # Pre-trained model checkpoints
@@ -20,7 +22,8 @@ GTM-LGHTR-Palimpsest/
 │   ├── generate_predictions.py
 │   └── sbatch_train.sh
 ├── text_recognition_HTR/     # Text recognition module
-│   └── G-AHTR                # Refer to README in this folder for more details
+│   ├── README.md             # Refer to README in this folder for more details
+│   └── ...
 ├── LICENSE
 └── README.md
 ```
