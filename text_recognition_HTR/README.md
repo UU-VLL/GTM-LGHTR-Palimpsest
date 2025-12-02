@@ -9,7 +9,7 @@ This repo can be implemented independently as an HTR model or in combination wit
 
 ### Set up environment
 
-First, run this line to create a new conda environment 
+If there is no environment in use, run this line to create a new conda environment; otherwise skip this line.
 ```bash
 conda create --name g-ahtr python=3.10
 ```
