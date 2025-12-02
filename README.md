@@ -20,7 +20,9 @@ GTM-LGHTR-Palimpsest/
 │   ├── saved_models/         # Pre-trained model checkpoints
 │   ├── eval_text_separation.py
 │   ├── generate_predictions.py
-│   └── sbatch_train.sh
+│   ├── sbatch_train.sh
+│   ├── README.md             # Refer to README in this folder for more details
+│   └── ...
 ├── text_recognition_HTR/     # Text recognition module
 │   ├── README.md             # Refer to README in this folder for more details
 │   └── ...
