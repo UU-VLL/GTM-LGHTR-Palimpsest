@@ -1,0 +1,28 @@
+DATA:
+  INPUT_PATH: all_datasets/palimp_SaintGall/cDDM_partitioned
+  OUTPUT_PATH: data_processed/SaintGall_barewords_cDDM_activation # or null
+
+  SIZE: 224
+  REMOVE_BACKGROUND: False
+
+  MIN_NEEDED:
+  USE_CLASS_WEIGHTS: False
+  ONLY_UPWEIGHT_WOMAN: False
+  BINARY_TRAIN: False
+  BINARY_EVAL: False
+  LABEL_EVAL_LIKE_TRAIN: False
+  NO_PENALTY_PERSON_PRED_EVAL: False
+
+  ATTENTION_DIR: "NONE" # Since attention will be created
+
+APPROACH: "clip"
+PRETRAINED_PATH: "saved_models/CLIP_barewords_SaintGall_cDDM/weights.pth"
+
+# ViT-CLIP
+MODEL_TYPE: "ViT-B/32"
+ATTENTION_TYPE: "transformer"
+
+# # RN50-CLIP
+# MODEL_TYPE: "RN50"
+# ATTENTION_TYPE: "gradcam"
+# TARGET_LAYER: "layer3.0.relu"
