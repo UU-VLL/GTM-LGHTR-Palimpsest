@@ -1,26 +1,29 @@
 # GTM-LGHTR-Palimpsest
 
-Code repository for *Generative Text Modeling and Language-Guided Visual Attention for Deciphering Palimpsests*, an approach towards automated palimpsest hand-written text modeling for under-text recovery.
+Code repository for *Generative Text Modeling and Language-Guided Visual Attention for Deciphering Palimpsests*, an approach towards automated palimpsest handwritten text modeling for under-text recovery.
 
 ## Overview
 
-This repository implements a comprehensive pipeline for palimpsest text recovery, consisting of two main components:
+This repository implements a comprehensive pipeline for palimpsest under-text recovery, consisting of two main components:
 
 1. **Text Separation**: Generative models for separating and recovering under-text from palimpsest images
-2. **Text Recognition**: Handwritten text recognition (HTR) for transcribing the recovered under-text
+2. **Text Recognition**: Handwritten text recognition (HTR) and language-guidance for transcribing the recovered under-text
 
 ## Project Structure
 
 ```
 GTM-LGHTR-Palimpsest/
+├── palimpsest_datasets/      # Palimpsest datasets, to be released
+│   └── ...                   
 ├── text_separation/          # Text separation module
 │   ├── train_script/         # Training scripts for different models and datasets
-│   ├── saved_models/          # Pre-trained model checkpoints
+│   ├── saved_models/         # Pre-trained model checkpoints
 │   ├── eval_text_separation.py
 │   ├── generate_predictions.py
 │   └── sbatch_train.sh
-├── text_recognition_HTR/      # Text recognition module
-│   └── (to be added)
+├── text_recognition_HTR/     # Text recognition module
+│   ├── README.md             # Refer to README in this folder for more details
+│   └── ...
 ├── LICENSE
 └── README.md
 ```
@@ -35,10 +38,10 @@ The text separation module implements multiple generative models for recovering 
 - **Pix2Pix**: Image-to-image translation using conditional GANs
 - **FlowMatching**: Continuous normalizing flows for image generation
 
-### Supported Datasets
-- **MNIST**: Synthetic palimpsest dataset based on MNIST digits
-- **Georgian**: Georgian manuscript palimpsest dataset
-- **SaintGall**: Saint Gall palimpsest dataset
+### Supported Palimpsest Datasets
+- **Synthetic MNIST**: We designed a synthetic palimpsest dataset based on MNIST digits. We will make this dataset publicly available.
+- **Synthetic Georgian**: Synthetic MSI Images of Georgian Palimpsests by Jampour et al. University of Hamburg.
+- **Synthetic Saint Gall**: We designed a synthetic variant of the Saint Gall dataset. We will make this dataset publicly available.
 
 ### Features
 - Training scripts for all model-dataset combinations
@@ -48,7 +51,7 @@ The text separation module implements multiple generative models for recovering 
 
 ## Text Recognition
 
-The text recognition module provides handwritten text recognition (HTR) capabilities for transcribing the recovered under-text.
+The text recognition module provides HTR capabilities for transcribing the recovered under-text.
 
 *(Details to be added)*
 

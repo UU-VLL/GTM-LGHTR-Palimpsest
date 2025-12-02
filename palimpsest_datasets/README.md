@@ -1,0 +1,1 @@
+We designed three synthetic palimpsest dataset, which will be publicly available.

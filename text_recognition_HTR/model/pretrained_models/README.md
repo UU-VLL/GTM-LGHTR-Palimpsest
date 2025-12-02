@@ -1,0 +1,1 @@
+`AttentionHTR-General-sensitive.pth` should be downloaded and placed here.
