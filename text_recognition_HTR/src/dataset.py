@@ -14,7 +14,7 @@ from natsort import natsorted
 from PIL import Image
 import numpy as np
 from torch.utils.data import Dataset, ConcatDataset, Subset
-from torch._utils import _accumulate    # better to use from itertools import accumulate instead
+from torch._utils import _accumulate
 import torchvision.transforms as transforms
 from torchvision.transforms.functional import to_tensor
 
@@ -27,7 +27,7 @@ class Batch_Balanced_Dataset(object):
         For example, when select_data is "MJ-ST" and batch_ratio is "0.5-0.5",
         the 50% of the batch is filled with MJ and the other 50% of the batch is filled with ST.
         """
-        log = open(f'./saved_models/{opt.exp_name}/log_dataset.txt', 'a')
+        log = open(f'./result_models/{opt.exp_name}/log_dataset.txt', 'a')
         dashed_line = '-' * 80
         print(dashed_line)
         log.write(dashed_line + '\n')
@@ -88,26 +88,30 @@ class Batch_Balanced_Dataset(object):
         balanced_batch_images = []
         balanced_batch_texts = []
         balanced_batch_attentions = []
+        balanced_batch_names = []
 
         for i, data_loader_iter in enumerate(self.dataloader_iter_list):  # self.dataloader_iter_list is valid
             try:
-                image, text, attention_map = next(data_loader_iter)       
+                image, text, attention_map, name = next(data_loader_iter)       
                 balanced_batch_images.append(image)
                 balanced_batch_texts += text
                 balanced_batch_attentions.append(attention_map)
+                balanced_batch_names += name
             except StopIteration:
                 self.dataloader_iter_list[i] = iter(self.data_loader_list[i])
-                image, text, attention_map = next(self.dataloader_iter_list[i])
+                image, text, attention_map, name = next(self.dataloader_iter_list[i])
                 balanced_batch_images.append(image)
                 balanced_batch_texts += text
                 balanced_batch_attentions.append(attention_map)
+                balanced_batch_names += name
             except ValueError:
                 print("########## data_loader failed#########")
+                image, text, attention_map, name = next(data_loader_iter)     
                 pass
         balanced_batch_images = torch.cat(balanced_batch_images, 0)
         balanced_batch_attentions = torch.cat(balanced_batch_attentions, 0)
 
-        return balanced_batch_images, balanced_batch_texts, balanced_batch_attentions
+        return balanced_batch_images, balanced_batch_texts, balanced_batch_attentions, balanced_batch_names
 
 
 def hierarchical_dataset(root, opt, select_data='/'):
@@ -210,8 +214,10 @@ class LmdbDataset(Dataset):
             label = txn.get(label_key).decode('utf-8')
             img_key = 'image-%09d'.encode() % index
             imgbuf = txn.get(img_key)
-            attention_key = 'attentionMap-%09d'.encode() % index
-            attention_buf = txn.get(attention_key)
+            activation_key = 'activationMap-%09d'.encode() % index
+            activation_buf = txn.get(activation_key)
+            name_key = 'filename-%09d'.encode() % index
+            name = txn.get(name_key)
 
             buf = six.BytesIO()
             buf.write(imgbuf)
@@ -238,21 +244,36 @@ class LmdbDataset(Dataset):
             label = re.sub(out_of_char, '', label)
             
             # Load attention map
-            if attention_buf:
-                # Load the .pth file as a tensor
-                buffer = six.BytesIO(attention_buf)     # buffer is valid
-                # attention_map = pickle.load(buffer)[0, 0]   # pickle.load is valid
-                attention_map = torch.load(buffer)[0, 0]
-                # Ensure the attention map is in the correct shape (e.g., [1, H, W])
-                if len(attention_map.shape) == 2:  # If it's a 2D tensor (height, width)
-                    attention_map = attention_map.unsqueeze(0)  # Add channel dimension
-                elif len(attention_map.shape) != 3:
-                    raise ValueError(f"Invalid shape for attention map: {attention_map.shape}")
+            if activation_buf:
+                buffer = six.BytesIO(activation_buf)
+                activation_map = torch.load(buffer)
+                
+                # Robust dimension handling:
+                # If it's [1, 1, H, W], get rid of the first two dims
+                if activation_map.dim() == 4:
+                    activation_map = activation_map[0, 0]
+                # If it's [1, H, W], get rid of the first dim
+                elif activation_map.dim() == 3:
+                    activation_map = activation_map[0]
+                # If it's already [H, W], do nothing
+                
+                # Now enforce the [1, H, W] format your AlignCollate expects
+                if activation_map.dim() == 2:
+                    activation_map = activation_map.unsqueeze(0)
+                else:
+                    # Final safety check before raising the error
+                    if activation_map.dim() == 0:
+                         # This handles the case where it was already saved as a scalar
+                         # by reshaping it to a minimal 1x1x1 tensor
+                         activation_map = activation_map.view(1, 1, 1)
+                         print(f"Warning: Scalar map found at index {index}")
+                    
+                    if activation_map.dim() != 3:
+                        raise ValueError(f"Invalid shape for attention map: {activation_map.shape}")
             else:
-                # print(f'Attention map missing for index {index}')
-                attention_map = torch.zeros(1, self.opt.imgH, self.opt.imgW)  # Dummy map
+                activation_map = torch.zeros(1, self.opt.imgH, self.opt.imgW)
 
-        return (img, label, attention_map)
+        return (img, label, activation_map, name)
 
 
 
@@ -305,7 +326,7 @@ class AlignCollate(object):
 
     def __call__(self, batch):
         batch = filter(lambda x: x is not None, batch)
-        images, labels, attention_maps = zip(*batch)
+        images, labels, attention_maps, names = zip(*batch)
 
         if self.keep_ratio_with_pad:  # same concept with 'Rosetta' paper
             resized_max_w = self.imgW
@@ -341,7 +362,7 @@ class AlignCollate(object):
             image_tensors = torch.cat([t.unsqueeze(0) for t in image_tensors], 0)
             attention_tensors = torch.cat([t.unsqueeze(0) for t in attention_tensors], 0)
 
-        return image_tensors, labels, attention_tensors
+        return image_tensors, labels, attention_tensors, names
 
 
 def tensor2im(image_tensor, imtype=np.uint8):
