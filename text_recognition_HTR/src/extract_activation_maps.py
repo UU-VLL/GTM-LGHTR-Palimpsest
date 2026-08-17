@@ -120,8 +120,8 @@ def main(args):
                 )
 
                 ############################ define prompts ############################
-                # prompts = [f'A photo of a hand-written word.']      # v1
-                # prompts = [f"A photo of a hand-written word '{f[1]}'."]        # v3
+                # prompts = [f'A photo of a hand-written word.'] 
+                # prompts = [f"A photo of a hand-written word '{f[1]}'."] 
                 prompts = [f"{f[1]}"]   # barewords
 
                 clip_text = clip.tokenize(prompts).to(DEVICE)

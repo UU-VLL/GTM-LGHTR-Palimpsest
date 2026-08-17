@@ -30,7 +30,7 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
     cache = {}
     cnt = 1
 
-    # 1. Pre-scan the input folder to find all actual files
+    # Pre-scan the input folder to find all actual files
     print(f"Scanning directory: {inputPath}...")
     all_files = [f for f in os.listdir(inputPath) if os.path.isfile(os.path.join(inputPath, f))]
     
@@ -50,7 +50,7 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
             print(f"Skipping line {i} due to parse error: {e}")
             continue
 
-        # 2. Extract base name (remove .png from search query if present)
+        # Extract base name (remove .png from search query if present)
         search_query = os.path.splitext(os.path.basename(imagePath))[0]
 
         filename = search_query+".png"
@@ -96,22 +96,21 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
                 print('%s does not exist' % activationFile)
                 continue
         
-        # Apply autocrop if requested
+        # Apply autocrop
         if autocropSize:
-            # Pass the tensor directly
             img_np, activation_maps = autocrop(img_np, activation_maps, autocropSize)
             
             # Re-encode image
             _, image_encoded = cv2.imencode('.png', img_np)
             imageBin = image_encoded.tobytes()
 
-        # NOW serialize the map (whether cropped or original)
+        # serialize the map (cropped or original)
         if activation_maps is not None:
-            # Safety: Ensure it's 2D [H, W] before saving
+            # Ensure it's 2D [H, W] before saving
             if activation_maps.dim() != 2:
                 # If for some reason it's [1, 1, H, W]
                 activation_maps = activation_maps.squeeze()
-                # If it's 0-dim now, force it back to at least 2D
+                # If 0-dim, force back to at least 2D
                 if activation_maps.dim() == 0:
                     activation_maps = activation_maps.view(1, 1)
 
@@ -152,11 +151,10 @@ def autocrop(image, attn_map, autocropSize):
         attn_map (torch.Tensor): e.g. [1, 1, 7, 7]
     """
 
-    # Do not use `if attn_map:` — PyTorch raises on multi-element tensor truth test.
     # resize the map to match image
     if attn_map is not None:
         while attn_map.dim() > 2:
-            attn_map = attn_map.squeeze(0)    # (e.g., [1, 1, 7, 7] -> [7, 7])
+            attn_map = attn_map.squeeze(0)    # e.g., [1, 1, 7, 7] -> [7, 7]
         
     # Scale map to the same size as the image [H, W]
     img_h, img_w = image.shape[:2]
@@ -191,14 +189,13 @@ def autocrop(image, attn_map, autocropSize):
     box_b_h = max(box_a_h, box_a_w / aspect_ratio)
     box_b_w = box_b_h * aspect_ratio
 
-    # iv) Find location for B (top-left) center-aligned with A
+    # Find location for B (top-left) center-aligned with A
     b_y1 = int(center_y - box_b_h / 2)
     b_y2 = int(b_y1 + box_b_h)
     b_x1 = int(center_x - box_b_w / 2)
     b_x2 = int(b_x1 + box_b_w)
 
-    # v) Discard outside B and fill extended parts (Padding)
-    # Helper to handle padding logic for both image and map
+    # padding for both image and map
     def crop_and_pad(src, y1, y2, x1, x2, is_tensor=False):
         # Determine source dimensions
         sh, sw = src.shape[0], src.shape[1]
@@ -233,18 +230,16 @@ def autocrop(image, attn_map, autocropSize):
     if attn_map is not None:
         map_b = crop_and_pad(attn_map, b_y1, b_y2, b_x1, b_x2, is_tensor=True)
 
-    # vi) Scale B to B’ to exact input height/width
+    # Scale to exact input height/width
     image_final = cv2.resize(image_b, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
     
     map_final = None
     if map_b is not None:
-        # 1. Ensure input is 4D for interpolate: [1, 1, H_crop, W_crop]
-        # We use .view() to be explicit about the dimensions
+        # Ensure input is 4D for interpolate: [1, 1, H_crop, W_crop]
         m_input = map_b.view(1, 1, map_b.shape[0], map_b.shape[1])
             
-        # 2. Interpolate to target size
-        # 3. Use .view() instead of .squeeze() to ensure [1, 1, target_h, target_w]
-        # This prevents the tensor from collapsing to a scalar if target size is 1x1
+        # Interpolate to target size
+        # .view() prevents the tensor from collapsing to a scalar if target size is 1x1
         map_final = torch.nn.functional.interpolate(
             m_input, 
             size=(target_h, target_w), 

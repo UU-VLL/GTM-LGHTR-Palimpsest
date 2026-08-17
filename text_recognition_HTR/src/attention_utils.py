@@ -122,7 +122,7 @@ def plot_attention_helper(image, attentions, unnormalized_attentions, probs, tex
 
 def plot_bare_map(images, pred_maps, text_list, save_path_list):
     """
-    Requirement 2: Saves results under .../vis/{filename}/001.png, 002.png etc.
+    Saves results under .../vis/{filename}/001.png, 002.png etc.
     save_path_list is a list of strings/None of length Batch_Size
     """
     if save_path_list is None:
@@ -161,13 +161,8 @@ def plot_bare_map(images, pred_maps, text_list, save_path_list):
 
 def compute_gradcam(fmaps, logits, character, max_length, labels, device, images=None, 
                     resize=True, resize_shape=None, save_vis_path=None):
-    # # Mapping and One-hot logic...
-    # char_to_index = {char: idx+1 for idx, char in enumerate(sorted(character))}
-    # label_indices = [[char_to_index.get(char, 0) for char in label] for label in labels]
-    # padded = [l + [0]*(max_length - len(l)) for l in label_indices]
-    # ids = torch.tensor(padded, device=device).unsqueeze(-1)
-    # FIX: Match AttnLabelConverter: 0=[GO], 1=[s], then classes follow `character` string order
-    # (not sorted), same as model/modules prediction embedding indices.
+    
+    # Mapping and One-hot logic
     char_to_index = {c: 2 + i for i, c in enumerate(character)}
     s_idx = 1  # [s] token index
     T = logits.size(1)
@@ -193,8 +188,6 @@ def compute_gradcam(fmaps, logits, character, max_length, labels, device, images
     gcam = normalize(gcam)
 
     if save_vis_path:
-        # plot_bare_map(images=images, pred_maps=fmaps, text_list=labels, save_path_list=save_vis_path)
-        # Overlay the actual GradCAM saliency, not raw fmaps (was a bug).
         plot_bare_map(images=images, pred_maps=gcam, text_list=labels, save_path_list=save_vis_path)
 
     

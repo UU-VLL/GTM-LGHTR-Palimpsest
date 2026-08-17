@@ -103,7 +103,7 @@ def validation(model, criterion, evaluation_loader, converter, opt):
 
     print("\nEvaluating...")
 
-    # Per-sample strings after the score loop below — must match acc/norm_ED. (Previously only the last
+    # Per-sample strings after the score loop below, must match acc/norm_ED. (Previously only the last
     # batch was returned as preds_str/labels, so test()'s CER and preds CSV saw only batch_size lines.)
     all_preds_out = []
     all_labels_out = []
