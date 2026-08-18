@@ -53,9 +53,13 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
         # Extract base name (remove .png from search query if present)
         search_query = os.path.splitext(os.path.basename(imagePath))[0]
 
-        filename = search_query+".png"
-        if filename in all_files:
-            targetPath = os.path.join(inputPath, filename)
+        matching_file = next(
+            (filename for filename in all_files if search_query in filename),
+            None
+        )
+        
+        if matching_file:
+            targetPath = os.path.join(inputPath, matching_file)
         else:
             print(f'Warning: No file found containing "{search_query}" in {inputPath}')
             continue
@@ -122,11 +126,11 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
         imageKey = 'image-%09d'.encode() % cnt
         labelKey = 'label-%09d'.encode() % cnt
         activationKey = 'activationMap-%09d'.encode() % cnt
-        filenameKey = 'filename-%09d'.encode() % cnt
+        filenameKey = 'matching_file-%09d'.encode() % cnt
         
         cache[imageKey] = imageBin
         cache[labelKey] = label.encode()
-        cache[filenameKey] = filename.encode()
+        cache[filenameKey] = matching_file.encode()
         if activationBin:
             cache[activationKey] = activationBin
 
