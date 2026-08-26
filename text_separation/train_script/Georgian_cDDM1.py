@@ -296,7 +296,7 @@ def create_gt_file(output_dir, gt_filename):
 
 
 if __name__ == "__main__":
-    T, num_epochs, lr = 10, 300, 0.001
+    T, num_epochs, lr = 10, 150, 0.001
     scheduler_eta_min = 2e-7
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     output_dir_test = '/proj/berzelius-vll/shared/GenHTSR/cDDM1_Georgian_ep%d_test'%num_epochs

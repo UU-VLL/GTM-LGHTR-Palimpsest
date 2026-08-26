@@ -350,7 +350,7 @@ if __name__ == '__main__':
     check_torch_gpu()
 
     epochs = 300
-    learning_rate = 0.0001
+    learning_rate = 0.0005
     batch_size = 128
     model_dir = '/proj/berzelius-vll/shared/GenHTSR_models/pix2pix_MNIST'
     output_dir_test = '/proj/berzelius-vll/shared/GenHTSR/pix2pix_MNIST_ep%d_test' % epochs
