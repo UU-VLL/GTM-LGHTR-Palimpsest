@@ -1,17 +1,17 @@
 #!/bin/bash
-# SLURM batch job script for Berzelius
+# SLURM batch job script
 
 #SBATCH -A <project_id>
 #SBATCH --gpus=1                      # Request 1 GPU
 #SBATCH -C "fat"                      # Request thin/fat node (A100 40GB/80GB)
 #SBATCH -t 3-00:00:00                 # Wall time: 3 days (72h)
-#SBATCH --output=<output_path>/genhtsr_job_%j.log
+#SBATCH --output=<output_path>/text_separation_job_%j.log
 
 # Create logs directory if it doesn't exist
 mkdir -p <output_path>/logs/
 
 # Load environment
-conda activate GenHTSR
+conda activate g-ahtr
 
 # Setup env vars
 export INPUT_PATH=<input_path>

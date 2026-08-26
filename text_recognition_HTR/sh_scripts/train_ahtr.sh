@@ -6,7 +6,7 @@ export CUDA_VISIBLE_DEVICES=0,1
 for ((i = 0; i < 10; i++))
 do
     echo ">>> Start training ${MODEL_NAME}_${DATASET_NAME}, number $((i + 1))/10"
-    python3 model/train.py \
+    python3 src/train.py \
     --train_data data_processed/${DATASET_NAME}_lmdb/train \
     --valid_data data_processed/${DATASET_NAME}_lmdb/val \
     --select_data "/" \
@@ -18,7 +18,7 @@ do
     --FeatureExtraction ResNet \
     --SequenceModeling BiLSTM \
     --Prediction Attn \
-    --saved_model model/pretrained_models/AttentionHTR-General-sensitive.pth \
+    --saved_model src/pretrained_models/AttentionHTR-General-sensitive.pth \
     --sensitive \
     --patience 20 \
     --exp_name ${MODEL_NAME}_${DATASET_NAME}_adam \

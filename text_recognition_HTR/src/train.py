@@ -25,6 +25,8 @@ import attention_utils as au
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
+FILE_LIST = ["page59_line02-alitem.png", "page39_line15-itaq", "page23_line06-tissimum.png", "page44_line21-supplicantis.png"]
+
 
 def train(opt):
     """ dataset preparation """
@@ -40,11 +42,11 @@ def train(opt):
     train_dataset = Batch_Balanced_Dataset(opt)
     
     # log table for later plotting
-    with open(f'./saved_models/{opt.exp_name}/log_table.csv', 'a') as log_table:
+    with open(f'./result_models/{opt.exp_name}/log_table.csv', 'a') as log_table:
         log_table.write(f"seed={opt.manualSeed}\n")
                 
     # log for dataset
-    log = open(f'./saved_models/{opt.exp_name}/log_dataset.txt', 'a')
+    log = open(f'./result_models/{opt.exp_name}/log_dataset.txt', 'a')
     AlignCollate_valid = AlignCollate(imgH=opt.imgH, imgW=opt.imgW, keep_ratio_with_pad=opt.PAD)
     valid_dataset, valid_dataset_log = hierarchical_dataset(root=opt.valid_data, opt=opt)
     valid_loader = torch.utils.data.DataLoader(
@@ -53,7 +55,7 @@ def train(opt):
         num_workers=int(opt.workers),
         collate_fn=AlignCollate_valid, pin_memory=True, drop_last = True)
     log.write(valid_dataset_log)
-    print('-' * 80, "here")
+    print('-' * 80)
     log.write('-' * 80 + '\n')
     log.close()
     
@@ -142,7 +144,7 @@ def train(opt):
 
     """ final options """
     # print(opt)
-    with open(f'./saved_models/{opt.exp_name}/opt.txt', 'a') as opt_file:
+    with open(f'./result_models/{opt.exp_name}/opt.txt', 'a') as opt_file:
         opt_log = '------------ Options -------------\n'
         args = vars(opt)
         for k, v in args.items():
@@ -169,7 +171,7 @@ def train(opt):
     # ----------------------------------------------------------------------------------------
     
     # Initialize the early_stopping object
-    early_stopping = EarlyStopping(patience=opt.patience, verbose=True, path=f'./saved_models/{opt.exp_name}/checkpoint-seed{opt.manualSeed}.pth')
+    early_stopping = EarlyStopping(patience=opt.patience, verbose=True, path=f'./result_models/{opt.exp_name}/checkpoint-seed{opt.manualSeed}.pth')
     
     # Debug information.
     n_train_samples = len(train_dataset.data_loader_list[0].dataset)
@@ -183,7 +185,7 @@ def train(opt):
     opt.valInterval = iter_per_epoch
     
     # Start logging early stopping information.
-    valid_log_fname = f'./saved_models/{opt.exp_name}/log_early.txt'
+    valid_log_fname = f'./result_models/{opt.exp_name}/log_early.txt'
     early_stopping.log(p1 + "\n" + p2 + "\n", valid_log_fname)
     
     # ----------------------------------------------------------------------------------------
@@ -192,36 +194,54 @@ def train(opt):
     for i in tqdm(range(opt.num_iter), disable=not is_tty):
     
         # train part
-        image_tensors, labels, gt_attention = train_dataset.get_batch()
-        image = image_tensors.to(device)
-        gt_attention = gt_attention.to(device)
+        image_tensors, labels, gt_maps, image_names = train_dataset.get_batch()
+        images = image_tensors.to(device)
+        gt_maps = gt_maps.to(device)
         text, length = converter.encode(labels, batch_max_length=opt.batch_max_length)
-        batch_size = image.size(0)
+        batch_size = images.size(0)
 
+        with torch.backends.cudnn.flags(enabled=False):
+            preds = model(images, text[:, :-1]) 
+            fmaps = model.module.fmaps 
+        target = text[:, 1:]
+        # visualise pred_activation
+        save_vis_path_list = []
+        for b_idx, name in enumerate(image_names):
+            # Decode bytes to string if necessary
+            name_str = name.decode() if isinstance(name, bytes) else name
+            
+            # Requirements 1 & 2: Filter by FILE_LIST and save under .../vis/{filename}/
+            if any(target_f in name_str for target_f in FILE_LIST):
+                # Strip extension for folder name
+                folder_name = os.path.splitext(os.path.basename(name_str))[0]
+                path = os.path.join("result_models", opt.exp_name, "vis", folder_name)
+                save_vis_path_list.append(path)
+            else:
+                save_vis_path_list.append(None)
+
+        pred_maps = au.compute_gradcam(
+            fmaps=fmaps, 
+            logits=preds,
+            character=opt.character,
+            max_length=opt.batch_max_length,
+            labels=labels,
+            device=device,
+            resize=True,
+            resize_shape=(images.size(2), images.size(3)), 
+            images=image_tensors,
+            save_vis_path=save_vis_path_list
+        )
+        
         if 'CTC' in opt.Prediction:
             pass
         elif opt.gals:
-            with torch.backends.cudnn.flags(enabled=False):
-                preds = model(image, text[:, :-1]) 
-                fmaps = model.module.fmaps 
-            target = text[:, 1:]
-            pred_attention = au.compute_gradcam(
-                fmaps = fmaps, 
-                logits = preds,
-                character = opt.character,
-                max_length = opt.batch_max_length,
-                labels = labels,
-                device = device,
-                resize = True,
-                resize_shape=(image.size(2), image.size(3))
-            )
-            cost = criterion_gals(preds.view(-1, preds.shape[-1]), target.contiguous().view(-1), pred_attention, gt_attention)
+            cost = criterion_gals(preds.view(-1, preds.shape[-1]), target.contiguous().view(-1), pred_maps, gt_maps)
             cross_entropy_loss = criterion_gals.cross_entropy_loss
             activation_loss = criterion_gals.activation_loss
-
         else:
-            preds = model(image, text[:, :-1])  # align with Attention.forward
-            target = text[:, 1:]  # without [GO] Symbol
+            # fallback to original AHTR's CE loss
+            # preds = model(images, text[:, :-1])  # align with Attention.forward
+            # target = text[:, 1:]  # without [GO] Symbol
             cost = criterion(preds.view(-1, preds.shape[-1]), target.contiguous().view(-1))
 
         model.zero_grad()
@@ -235,7 +255,7 @@ def train(opt):
         if (iteration + 1) % opt.valInterval == 0 or iteration == 0: # To see training progress, we also conduct validation when 'iteration == 0' 
             elapsed_time = time.time() - start_time
             # for log
-            with open(f'./saved_models/{opt.exp_name}/log_train.txt', 'a') as log:
+            with open(f'./result_models/{opt.exp_name}/log_train.txt', 'a') as log:
                 model.eval()
                 with torch.no_grad():
                     valid_loss, current_accuracy, current_norm_ED, preds, confidence_score, labels, infer_time, length_of_data = validation(
@@ -252,7 +272,7 @@ def train(opt):
                 # keep best accuracy model (on valid dataset)
                 if current_accuracy > best_accuracy:
                     best_accuracy = current_accuracy
-                    torch.save(model.state_dict(), f'./saved_models/{opt.exp_name}/best_accuracy.pth')
+                    torch.save(model.state_dict(), f'./result_models/{opt.exp_name}/best_accuracy.pth')
                 best_model_log = f'{"Best_accuracy":17s}: {best_accuracy:0.3f}'
 
                 loss_model_log = f'{loss_log}\n{current_model_log}\n{best_model_log}'
@@ -275,17 +295,17 @@ def train(opt):
                 log.write(predicted_result_log + '\n')
 
             # log table for later plotting
-            os.makedirs(f'./saved_models/{opt.exp_name}', exist_ok=True)
-            with open(f'./saved_models/{opt.exp_name}/log_table.csv', 'a') as log_table:
+            os.makedirs(f'./result_models/{opt.exp_name}', exist_ok=True)
+            with open(f'./result_models/{opt.exp_name}/log_table.csv', 'a') as log_table:
                 log_table.write(f"{current_accuracy}\n")
             
             # log table for activation loss
             if opt.gals:
-                with open(f'./saved_models/{opt.exp_name}/log_loss_table.csv', 'a') as log_table:
+                with open(f'./result_models/{opt.exp_name}/log_loss_table.csv', 'a') as log_table:
                     log_table.write(f"{cross_entropy_loss},{activation_loss}\n")
             else:
-                with open(f'./saved_models/{opt.exp_name}/log_loss_table.csv', 'a') as log_table:
-                    log_table.write(f"{cross_entropy_loss}\n")
+                with open(f'./result_models/{opt.exp_name}/log_loss_table.csv', 'a') as log_table:
+                    log_table.write(f"{cost}\n")
             
             # Check early stopping at each epoch.
             if (iteration + 1) % iter_per_epoch == 0 or iteration == 0:
@@ -304,7 +324,7 @@ def train(opt):
         # save model per 1e+5 iter.
         if (iteration + 1) % 1e+5 == 0:
             torch.save(
-                model.state_dict(), f'./saved_models/{opt.exp_name}/iter_{iteration+1}.pth')
+                model.state_dict(), f'./result_models/{opt.exp_name}/iter_{iteration+1}.pth')
 
         if (iteration + 1) == opt.num_iter:
             print('end the training')
@@ -377,7 +397,7 @@ if __name__ == '__main__':
 
     opt.exp_name = f"{opt.exp_name}/seed{opt.manualSeed}"
 
-    os.makedirs(f'./saved_models/{opt.exp_name}', exist_ok=True)
+    os.makedirs(f'./result_models/{opt.exp_name}', exist_ok=True)
 
     """ vocab / character number configuration """
     if opt.sensitive:

@@ -103,7 +103,13 @@ def validation(model, criterion, evaluation_loader, converter, opt):
 
     print("\nEvaluating...")
 
-    for i, (image_tensors, labels,_) in enumerate(tqdm(evaluation_loader)):
+    # Per-sample strings after the score loop below — must match acc/norm_ED. (Previously only the last
+    # batch was returned as preds_str/labels, so test()'s CER and preds CSV saw only batch_size lines.)
+    all_preds_out = []
+    all_labels_out = []
+    all_confidence_out = []
+
+    for i, (image_tensors, labels,_, names) in enumerate(tqdm(evaluation_loader)):
         batch_size = image_tensors.size(0)
         length_of_data = length_of_data + batch_size
         image = image_tensors.to(device)
@@ -160,9 +166,11 @@ def validation(model, criterion, evaluation_loader, converter, opt):
         # calculate accuracy & confidence score
         preds_prob = F.softmax(preds, dim=2)
         preds_max_prob, _ = preds_prob.max(dim=2)
-        confidence_score_list = []
         for gt, pred, pred_max_prob in zip(labels, preds_str, preds_max_prob):
             if 'Attn' in opt.Prediction:
+                # NOTE: GT from AttnLabelConverter.encode typically includes '[s]',
+                # BUT in decode, greedy pred may omit it if EOS never wins, which is a risky case 
+                # find('[s]') == -1 will behave like [:-1] (drops last char) in that case.
                 gt = gt[:gt.find('[s]')]
                 pred_EOS = pred.find('[s]')
                 pred = pred[:pred_EOS]  # prune after "end of sentence" token ([s])
@@ -206,7 +214,10 @@ def validation(model, criterion, evaluation_loader, converter, opt):
                 confidence_score = pred_max_prob.cumprod(dim=0)[-1]
             except:
                 confidence_score = 0  # for empty pred case, when prune after "end of sentence" token ([s])
-            confidence_score_list.append(confidence_score)
+
+            all_labels_out.append(gt)
+            all_preds_out.append(pred)
+            all_confidence_out.append(confidence_score)
             # print(pred, gt, pred==gt, confidence_score)
 
     accuracy = n_correct / float(length_of_data) * 100
@@ -216,7 +227,16 @@ def validation(model, criterion, evaluation_loader, converter, opt):
     if hasattr(opt, 'eval_data'):
         log_predictions.close()
 
-    return valid_loss_avg.val(), accuracy, norm_ED, preds_str, confidence_score_list, labels, infer_time, length_of_data
+    return (
+        valid_loss_avg.val(),
+        accuracy,
+        norm_ED,
+        all_preds_out,
+        all_confidence_out,
+        all_labels_out,
+        infer_time,
+        length_of_data,
+    )
 
 
 def calculate_cer(targets, preds):
@@ -284,7 +304,7 @@ def test(opt):
                 model, criterion, evaluation_loader, converter, opt
             )
 
-            # Decode predictions and labels into text for CER calculation
+            # Full-eval-set strings (validation() accumulates all batches; see all_preds_out there).
             label_texts = [re.sub(r'\[.*?\]', '', label).strip() for label in labels]
             pred_texts = [re.sub(r'\[.*?\]', '', pred).strip() for pred in preds]
             cer_score = calculate_cer(label_texts, pred_texts)
@@ -340,15 +360,21 @@ if __name__ == '__main__':
 
     accuracy, cer, norm_ed, label_texts, pred_texts = test(opt)
 
-    with open(f'./result_tables/accuracy/{opt.eval_name}.csv', 'a') as test_log_table:
+    os.makedirs(f"./result_eval/{opt.eval_name}/", exist_ok=True)
+    os.makedirs(f"./result_eval/{opt.eval_name}/", exist_ok=True)
+    os.makedirs(f"./result_eval/{opt.eval_name}/", exist_ok=True)
+    os.makedirs(f"./result_eval/{opt.eval_name}/", exist_ok=True)
+
+
+    with open(f'./result_eval/{opt.eval_name}/accuracy.csv', 'a') as test_log_table:
         test_log_table.write(f"{accuracy}\n")
     
-    with open(f'./result_tables/cer/{opt.eval_name}.csv', 'a') as test_log_table:
+    with open(f'./result_eval/{opt.eval_name}/cer.csv', 'a') as test_log_table:
         test_log_table.write(f"{cer}\n")
 
-    with open(f'./result_tables/norm_ed/{opt.eval_name}.csv', 'a') as test_log_table:
+    with open(f'./result_eval/{opt.eval_name}/norm_ed.csv', 'a') as test_log_table:
         test_log_table.write(f"{norm_ed}\n")
 
-    with open(f'./result_tables/preds/{opt.eval_name}.csv', 'a') as test_log_table:
+    with open(f'./result_eval/{opt.eval_name}/preds.csv', 'a') as test_log_table:
         for label, pred in zip(label_texts, pred_texts):
             test_log_table.write(f"{label},{pred}\n")
