@@ -298,8 +298,7 @@ class ResizeNormalize(object):
             align_corners=False
         ).squeeze(0)                # remove the extra batch channel
 
-        # normalise to [0, 1]
-        img = (img - img.min()) / (img.max() - img.min())
+        img.sub_(0.5).div_(0.5)     # img = (img - 0.5) / 0.5, normalising from [0, 1] to [-1, 1]
 
         return img
 
