@@ -285,20 +285,16 @@ class ResizeNormalize(object):
         self.toTensor = transforms.ToTensor()
 
     def __call__(self, img):
-
         try:
             img = to_tensor(img)
         except:
             pass
+        img = F.interpolate(img.unsqueeze(0), size=self.size[::-1], mode='bilinear', align_corners=False).squeeze(0)
+        # img = img.resize(self.size, self.interpolation)
+        # img = self.toTensor(img)
 
-        img = F.interpolate(
-            img.unsqueeze(0),       # unsqueeze to add 1 batch dimention, i.e. [C, H, W] -> [1, C, H, W]
-            size=self.size[::-1],   # [W, H] -> [H, W]
-            mode='bilinear', 
-            align_corners=False
-        ).squeeze(0)                # remove the extra batch channel
-
-        img.sub_(0.5).div_(0.5)     # img = (img - 0.5) / 0.5, normalising from [0, 1] to [-1, 1]
+        # normalise to [0, 1]
+        img = (img - img.min()) / (img.max() - img.min())
 
         return img
 
@@ -353,6 +349,7 @@ class AlignCollate(object):
                 resized_images.append(transform(resized_image))
                 resized_attention_maps.append(transform_attention(resized_attention_map))
                 resized_image = image.resize((resized_w, self.imgH), Image.BICUBIC)
+
 
             image_tensors = torch.cat([t.unsqueeze(0) for t in resized_images], 0)
             attention_tensors = torch.cat([t.unsqueeze(0) for t in resized_attention_maps], 0)

@@ -1,3 +1,6 @@
+"""This file is for funetuning CLIP"""
+
+
 import os
 import sys
 import torch
@@ -5,19 +8,21 @@ import torch.nn as nn
 from tqdm import tqdm
 import argparse
 
-from CLIP import clip
+import clip
 
-from model.dataset import Batch_Balanced_Dataset
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from AttentionHTR.dataset import Batch_Balanced_Dataset
+
+
+# TODO: add evaluation, save checkpoint from best performing model only
 
 def train_clip(opt):
 
-    SAVE_DIR = os.path.join("saved_models", opt.exp_name)
-    if os.path.isdir(SAVE_DIR):
-        print(f"Training results will be saved at {SAVE_DIR} (path exists)")
-    else:
-        os.mkdir(SAVE_DIR)
-        print(f"Training results will be saved at {SAVE_DIR} (path created)")
+    SAVE_DIR = os.path.join("result_models", opt.exp_name)
+
+    os.makedirs(SAVE_DIR, exist_ok=True)
+    print(f"Training results will be saved at {SAVE_DIR}")
     
 
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -46,15 +51,22 @@ def train_clip(opt):
     for epoch in range(opt.num_epoch):
         epoch_loss_sum = 0
         for iter in tqdm(range(train_dataset.number_dataset // opt.batch_size), disable=not is_tty):
-            image_tensors, labels, gt_attention = train_dataset.get_batch()
-            if opt.text_input_format == "baredwords":
+            try:
+                image_tensors, labels, gt_attention, file_names = train_dataset.get_batch()
+            except:
+                image_tensors, labels, gt_attention = train_dataset.get_batch()
+                
+            if opt.text_input_format == "barewords":
                 labels = [w for w in labels]
             elif opt.text_input_format == "nl":
                 labels = [f"A photo of a handwritten word {w}" for w in labels]
-            images = image_tensors.to(device)
+            
+            images = torch.nn.functional.interpolate(image_tensors, size=(224, 224), mode='bilinear', align_corners=False)
+
+            images = images.to(device)
             if images.shape[1] == 1:
                 images = images.repeat(1, 3, 1, 1)
-            images = torch.nn.functional.interpolate(images, size=(224, 224), mode='bilinear', align_corners=False)
+            
 
             # Do NOT require gradients on raw images
             image_features = model.encode_image(images)

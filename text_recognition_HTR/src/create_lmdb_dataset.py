@@ -33,7 +33,8 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
     # Pre-scan the input folder to find all actual files
     print(f"Scanning directory: {inputPath}...")
     all_files = [f for f in os.listdir(inputPath) if os.path.isfile(os.path.join(inputPath, f))]
-    
+
+    # read annotation file
     with open(gtFile, 'r', encoding='utf-8') as data:
         datalist = data.readlines()
 
@@ -53,10 +54,14 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
         # Extract base name (remove .png from search query if present)
         search_query = os.path.splitext(os.path.basename(imagePath))[0]
 
-        matching_file = next(
-            (filename for filename in all_files if search_query in filename),
-            None
-        )
+        if imagePath in all_files:
+            matching_file = imagePath
+        else:
+
+            matching_file = next(
+                (filename for filename in all_files if f"_{search_query}_" in filename),
+                None
+            )
         
         if matching_file:
             targetPath = os.path.join(inputPath, matching_file)
@@ -126,7 +131,7 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
         imageKey = 'image-%09d'.encode() % cnt
         labelKey = 'label-%09d'.encode() % cnt
         activationKey = 'activationMap-%09d'.encode() % cnt
-        filenameKey = 'matching_file-%09d'.encode() % cnt
+        filenameKey = 'filename-%09d'.encode() % cnt
         
         cache[imageKey] = imageBin
         cache[labelKey] = label.encode()
@@ -148,23 +153,23 @@ def createDataset(inputPath, gtFile, outputPath, activationPath=None, autocropSi
     print(f'Dataset with {nSamples} samples saved to {outputPath}.')
 
 
-def autocrop(image, attn_map, autocropSize):
+def autocrop(image, map, autocropSize):
     """
     Inputs
         image: e.g. SaintGall from GenHTSR has size [224, 224]
-        attn_map (torch.Tensor): e.g. [1, 1, 7, 7]
+        map (torch.Tensor): e.g. [1, 1, 7, 7]
     """
 
-    # resize the map to match image
-    if attn_map is not None:
-        while attn_map.dim() > 2:
-            attn_map = attn_map.squeeze(0)    # e.g., [1, 1, 7, 7] -> [7, 7]
-        
-    # Scale map to the same size as the image [H, W]
     img_h, img_w = image.shape[:2]
-    if attn_map is not None:
-        attn_map = torch.nn.functional.interpolate(
-            attn_map.unsqueeze(0).unsqueeze(0), 
+
+    # resize the map to match image
+    if map is not None and map.nelement() > 0:
+        while map.dim() > 2:
+            map = map.squeeze(0)    # e.g., [1, 1, 7, 7] -> [7, 7]
+
+        # Scale map to the same size as the image [H, W]
+        map = torch.nn.functional.interpolate(
+            map.unsqueeze(0).unsqueeze(0), 
             size=(img_h, img_w), 
             mode='bilinear', 
             align_corners=False
@@ -231,19 +236,19 @@ def autocrop(image, attn_map, autocropSize):
     image_b = crop_and_pad(image, b_y1, b_y2, b_x1, b_x2, is_tensor=False)
     
     map_b = None
-    if attn_map is not None:
-        map_b = crop_and_pad(attn_map, b_y1, b_y2, b_x1, b_x2, is_tensor=True)
+    if map is not None and map.numel() > 0:
+        map_b = crop_and_pad(map, b_y1, b_y2, b_x1, b_x2, is_tensor=True)
 
     # Scale to exact input height/width
     image_final = cv2.resize(image_b, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
     
     map_final = None
-    if map_b is not None:
+    if map_b is not None and map_b.nelement() > 0:
         # Ensure input is 4D for interpolate: [1, 1, H_crop, W_crop]
         m_input = map_b.view(1, 1, map_b.shape[0], map_b.shape[1])
             
         # Interpolate to target size
-        # .view() prevents the tensor from collapsing to a scalar if target size is 1x1
+        # .view() This prevents the tensor from collapsing to a scalar if target size is 1x1
         map_final = torch.nn.functional.interpolate(
             m_input, 
             size=(target_h, target_w), 

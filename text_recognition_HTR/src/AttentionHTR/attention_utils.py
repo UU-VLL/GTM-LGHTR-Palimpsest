@@ -163,19 +163,10 @@ def compute_gradcam(fmaps, logits, character, max_length, labels, device, images
                     resize=True, resize_shape=None, save_vis_path=None):
     
     # Mapping and One-hot logic
-    char_to_index = {c: 2 + i for i, c in enumerate(character)}
-    s_idx = 1  # [s] token index
-    T = logits.size(1)
-    rows = []
-    for label in labels:
-        row = [char_to_index[c] for c in label]
-        row.append(s_idx)
-        if len(row) > T:
-            row = row[:T]
-        else:
-            row = row + [0] * (T - len(row))
-        rows.append(row)
-    ids = torch.tensor(rows, device=device, dtype=torch.long).unsqueeze(-1)
+    char_to_index = {char: idx+1 for idx, char in enumerate(sorted(character))}
+    label_indices = [[char_to_index.get(char, 0) for char in label] for label in labels]
+    padded = [l + [0]*(max_length - len(l)) for l in label_indices]
+    ids = torch.tensor(padded, device=device).unsqueeze(-1)
     
     one_hot = torch.zeros_like(logits).scatter_(2, ids, 1.0)
     grads = torch.autograd.grad(logits, fmaps, grad_outputs=one_hot, retain_graph=True)[0]
@@ -189,6 +180,5 @@ def compute_gradcam(fmaps, logits, character, max_length, labels, device, images
 
     if save_vis_path:
         plot_bare_map(images=images, pred_maps=gcam, text_list=labels, save_path_list=save_vis_path)
-
     
     return gcam

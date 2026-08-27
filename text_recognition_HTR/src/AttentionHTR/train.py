@@ -25,13 +25,14 @@ import attention_utils as au
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-FILE_LIST = ["page59_line02-alitem.png", "page39_line15-itaq", "page23_line06-tissimum.png", "page44_line21-supplicantis.png"]
+FILE_LIST = ["page59_line02-alitem.png", "page39_line15-itaq"]
 
 
 def train(opt):
     """ dataset preparation """
     if not opt.data_filtering_off:
         pass
+        ############## commented print out for filtering
         # print('Filtering the images containing characters which are not in opt.character')
         # print('Filtering the images whose label is longer than opt.batch_max_length')
         # see https://github.com/clovaai/deep-text-recognition-benchmark/blob/6593928855fb7abb999a99f428b3e4477d4ae356/dataset.py#L130
@@ -199,49 +200,81 @@ def train(opt):
         text, length = converter.encode(labels, batch_max_length=opt.batch_max_length)
         batch_size = images.size(0)
 
-        with torch.backends.cudnn.flags(enabled=False):
-            preds = model(images, text[:, :-1]) 
-            fmaps = model.module.fmaps 
-        target = text[:, 1:]
-        # visualise pred_activation
-        save_vis_path_list = []
-        for b_idx, name in enumerate(image_names):
-            # Decode bytes to string if necessary
-            name_str = name.decode() if isinstance(name, bytes) else name
-            
-            # Requirements 1 & 2: Filter by FILE_LIST and save under .../vis/{filename}/
-            if any(target_f in name_str for target_f in FILE_LIST):
-                # Strip extension for folder name
-                folder_name = os.path.splitext(os.path.basename(name_str))[0]
-                path = os.path.join("result_models", opt.exp_name, "vis", folder_name)
-                save_vis_path_list.append(path)
-            else:
-                save_vis_path_list.append(None)
-
-        pred_maps = au.compute_gradcam(
-            fmaps=fmaps, 
-            logits=preds,
-            character=opt.character,
-            max_length=opt.batch_max_length,
-            labels=labels,
-            device=device,
-            resize=True,
-            resize_shape=(images.size(2), images.size(3)), 
-            images=image_tensors,
-            save_vis_path=save_vis_path_list
-        )
-        
         if 'CTC' in opt.Prediction:
             pass
         elif opt.gals:
+            with torch.backends.cudnn.flags(enabled=False):
+                preds = model(images, text[:, :-1]) 
+                fmaps = model.module.fmaps 
+            target = text[:, 1:]
+            # visualise pred_activation
+            save_vis_path_list = []
+
+            for b_idx, name in enumerate(image_names):
+                # Decode bytes to string if necessary
+                name_str = name.decode() if isinstance(name, bytes) else name
+                
+                # Filter by FILE_LIST and save under .../vis/{filename}/
+                if any(target_f in name_str for target_f in FILE_LIST):
+                    # Strip extension for folder name
+                    folder_name = os.path.splitext(os.path.basename(name_str))[0]
+                    path = os.path.join("result_models", opt.exp_name, "vis", folder_name)
+                    save_vis_path_list.append(path)
+                else:
+                    save_vis_path_list.append(None)
+
+            pred_maps = au.compute_gradcam(
+                fmaps=fmaps, 
+                logits=preds,
+                character=opt.character,
+                max_length=opt.batch_max_length,
+                labels=labels,
+                device=device,
+                resize=True,
+                resize_shape=(images.size(2), images.size(3)), 
+                images=image_tensors,
+                save_vis_path=save_vis_path_list
+            )
+
             cost = criterion_gals(preds.view(-1, preds.shape[-1]), target.contiguous().view(-1), pred_maps, gt_maps)
             cross_entropy_loss = criterion_gals.cross_entropy_loss
             activation_loss = criterion_gals.activation_loss
+
         else:
-            # fallback to original AHTR's CE loss
-            # preds = model(images, text[:, :-1])  # align with Attention.forward
-            # target = text[:, 1:]  # without [GO] Symbol
+            with torch.backends.cudnn.flags(enabled=False):
+                preds = model(images, text[:, :-1]) 
+                fmaps = model.module.fmaps 
+
+            target = text[:, 1:]  # without [GO] Symbol
             cost = criterion(preds.view(-1, preds.shape[-1]), target.contiguous().view(-1))
+
+            # visualising gmaps without activation loss
+            save_vis_path_list = []
+            for b_idx, name in enumerate(image_names):
+                # Decode bytes to string if necessary
+                name_str = name.decode() if isinstance(name, bytes) else name
+                
+                # Filter by FILE_LIST and save under .../vis/{filename}/
+                if any(target_f in name_str for target_f in FILE_LIST):
+                    # Strip extension for folder name
+                    folder_name = os.path.splitext(os.path.basename(name_str))[0]
+                    path = os.path.join("result_models", opt.exp_name, "vis", folder_name)
+                    save_vis_path_list.append(path)
+                else:
+                    save_vis_path_list.append(None)
+
+            _ = au.compute_gradcam(
+                fmaps=fmaps, 
+                logits=preds,
+                character=opt.character,
+                max_length=opt.batch_max_length,
+                labels=labels,
+                device=device,
+                resize=True,
+                resize_shape=(images.size(2), images.size(3)), 
+                images=image_tensors,
+                save_vis_path=save_vis_path_list
+            )
 
         model.zero_grad()
         cost.backward()
