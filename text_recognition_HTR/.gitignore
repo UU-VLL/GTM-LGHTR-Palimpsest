@@ -1,0 +1,12 @@
+CLIP/clip/bpe_simple_vocab_16e6.txt.gz
+*.pth
+*.mdb
+*.png
+*.pyc
+*.DS_Store
+CLIP/clip/__pycache__/
+model/__pycache__/
+model/modules/__pycache__/
+
+result/
+result_test_tables/
