@@ -1,0 +1,1 @@
+This is where you download the pre-trained weights for AttentionHTR.
