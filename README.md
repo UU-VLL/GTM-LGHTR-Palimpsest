@@ -86,6 +86,10 @@ If you use this code in your research, please cite:
 (to be added)
 ```
 
+## Acknowledgement
+
+This research was supported by the Kjell and Märta Beijer Foundation, and the Wallenberg AI, Autonomous Systems and Software Program (WASP) funded by the Knut and Alice Wallenberg Foundation. Computational resources were provided on the Berzelius system funded by the Knut and Alice Wallenberg foundation and operated by NAISS.
+
 ## License
 
 See [LICENSE](LICENSE) for details.
